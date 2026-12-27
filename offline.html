@@ -109,6 +109,25 @@ article .routebook .diagram svg text{stroke:none}
 .routebook .flowbox button span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:410px){.cols3 .flowbox button,.cols3 .flowdetail{font-size:min(1em,19px)}.flowbox button{flex-wrap:wrap}.flowbox button:after{margin-left:auto}.cols3 .flowbox button:after{margin:auto}}
 
+.diagram .widecopy{grid-auto-flow:row;row-gap:0}
+.widecopy .flowdetail{grid-column:1/-1;position:relative;min-width:0;overflow-wrap:anywhere;margin:22px 23px 0 12px;padding:.7em .8em .85em;line-height:1.75;background:#fffefa;border:1px solid #e6c28c;border-radius:14px}
+.widecopy.cols2 .flowdetail{margin-right:12px}
+.widecopy .flowdetail:not([hidden])~.flowdetail{margin-top:10px}
+.widecopy .flowbox button[aria-expanded=true]{border-radius:12px}
+.widecopy .flowbox button{height:100%}
+.widecopy .flowbox{align-self:stretch}
+.widecopy .panelname{display:block;color:#844713;margin-bottom:.45em;padding-bottom:.35em;border-bottom:1px solid #efd7b2;text-align:left}
+article .flowlist,article ul.flowdots{display:grid;gap:.55em;margin:.45em 0 0;padding:0;line-height:1.72}
+article .flowli{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:.5em;text-align:left}
+article .flowli>span{white-space:nowrap;font-weight:700;color:#24685d;min-width:1.1em;font-variant-numeric:tabular-nums}
+article .flowli.subli{padding-left:.65em;gap:.15em}
+article ul.flowdots{list-style:disc;padding-left:1.16em;text-align:left}
+article .flowdots li::marker{color:#327d70}
+article strong.flowhead{display:block;background:none;color:#235c52;padding:0;margin:.85em 0 .15em;font-weight:700}
+article strong.flowhead:first-child{margin-top:0}
+article .widecopy .flowdetail{font-size:1em}
+article .flowdetail{line-height:1.75}
+
 </style></head><body id="home">
 <header><a class="brand" href="#home"><div class="logo"></div>國中輔導手冊</a><nav>
 <button data-open="toc" aria-label="目錄"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/></svg>目錄</button><button data-open="index" aria-label="圖表"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4H22V20H2ZM2 17L9 10L15 16L18 13L22 17M16 8H17"/></svg>圖表</button><button data-open="find" aria-label="搜尋"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg>搜尋</button><button id="less" aria-label="縮小字級">A−</button><button id="more" aria-label="放大字級">A+</button></nav></header>
@@ -3160,6 +3179,38 @@ document.addEventListener('click',e=>{
 
 ;(()=>{
 const $id=id=>document.getElementById(id),all=(el,s)=>[...el.querySelectorAll(s)];
+function formatCopy(el){
+ if(!el||el.querySelector('.flowlist,.node,button,div:not(.innerarrow)'))return;
+ let html=el.innerHTML;
+ if(!/[1-9]\.(?!\d)|[一二三四]、|[（(][一二三四][）)]|遭遺棄、身心虐待|學校、輔導教師或專輔人員進行：/.test(html))return;
+ // Delimit the printed groups before splitting numbered items. Keep link markup intact.
+ let blocks=html.replace(/(發展性輔導|介入性輔導|處遇性輔導|依據)(?=1\.)/g,'§$1§')
+ .replace(/。依據(?!1\.)/g,'。§依據§')
+ .replace(/<br>→/g,'§→')
+ .split('§');
+ function group(t){
+ if(!t)return '';
+ if(/^(發展性輔導|介入性輔導|處遇性輔導|依據)$/.test(t))return '<strong class="flowhead">'+t+'</strong>';
+ const bits=t.replace(/<br>(?=\d+\.|[（(][一二三四][）)]|[一二三四]、)/g,'').split(/(<[^>]*>|[1-9]\.(?!\d)|[（(][一二三四][）)]|[一二三四]、)/);
+ let parts=[['','']];
+ for(const bit of bits){
+ if(/^(?:[1-9]\.|[（(][一二三四][）)]|[一二三四]、)$/.test(bit))parts.push([bit,'']);
+ else parts[parts.length-1][1]+=bit;
+ }
+ let pre=parts.shift()[1],out='';
+ if(pre.startsWith('遭遺棄、身心虐待')||pre.startsWith('學校、輔導教師或專輔人員進行：')||pre.startsWith('於24小時內填具通報表')||pre.startsWith('傳真或網路通報。')){
+ const colon=pre.startsWith('學校、')?pre.indexOf('：')+1:0;
+ out=pre.slice(0,colon);
+ const items=pre.slice(colon).replace(/。(?!情況緊急)/g,'。§').split('§').filter(Boolean);
+ out+='<ul class="flowdots">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+ }else out=pre;
+ if(parts.length)out+='<div class="flowlist" role="list">'+parts.map(([mark,text])=>'<div role="listitem" class="flowli'+(/^[（(]/.test(mark)?' subli':'')+'"><span>'+mark+'</span><div>'+text+'</div></div>').join('')+'</div>';
+ return out
+ }
+ const check=document.createElement('div');check.innerHTML=blocks.map(group).join('');
+ if(check.textContent===el.textContent)el.replaceChildren(...check.childNodes)
+}
+
 function build(pic){
  const p=+pic.dataset.plate,fig=pic.closest('figure');
  if(![44,144,146,157,184,198,200,203,237,267,281,287,291].includes(p))return;
@@ -3249,34 +3300,65 @@ function build(pic){
  area.style.paddingRight=edges.some(x=>x[2]==='RR')?'32px':edges.some(x=>x[2]==='R')?'18px':'0';
  for(let group of rows){
  const r=document.createElement('div');r.className='flowrow cols'+group.length;area.append(r);
+ const panels=[];
  for(let {id,title,more} of group){
  const d=document.createElement('div');nodes[id]=d;d.dataset.key=id;d.className='flowbox';
  d.innerHTML=more?'<button type="button" aria-expanded="false" aria-controls="br'+p+id+'"><span>'+title+'</span></button><div id="br'+p+id+'" class="flowdetail" hidden>'+more+'</div>':title;
- if(more)d.classList.add('fold');r.append(d)
+ r.append(d);
+ if(more){
+ d.classList.add('fold');
+ const panel=d.lastElementChild;
+ formatCopy(panel.firstElementChild?.tagName==='DIV'&&!panel.firstElementChild.className?panel.firstElementChild:panel);
+ if(group.length>1){
+ const heading=document.createElement('b');heading.className='panelname';heading.textContent=d.firstElementChild.textContent;
+ panel.prepend(heading);panel.dataset.owner=id;panels.push(panel)
  }
  }
+ }
+ if(panels.length){
+ r.classList.add('widecopy');
+ r.style.gridTemplateColumns='repeat('+group.length+',minmax(0,1fr))';
+ r.append(...panels)
+
+ }
+ }
+ for(const el of all(raw,'.node>div:not(.group),.node'))if(!el.querySelector('.branch,strong,.flowlist'))formatCopy(el);
  const switches=all(area,'button');
- function flip(b,on){b.setAttribute('aria-expanded',on);b.nextElementSibling.hidden=!on}
+ function flip(b,on){b.setAttribute('aria-expanded',on);const el=$id(b.getAttribute('aria-controls'));el.hidden=!on}
  function label(){btn.textContent=switches.every(x=>x.getAttribute('aria-expanded')==='true')?'全部收起':'全部展開'}
  host.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;
  if(b===btn)switches.forEach(x=>flip(x,btn.textContent==='全部展開'));
- else flip(b,b.getAttribute('aria-expanded')!=='true');label();draw()});
+ else flip(b,b.getAttribute('aria-expanded')!=='true');
+ label();draw();
+ if(e.isTrusted&&b!==btn&&b.getAttribute('aria-expanded')==='true'){
+ const panel=$id(b.getAttribute('aria-controls'));
+ if(panel.getBoundingClientRect().top>window.innerHeight-120)panel.scrollIntoView({block:'start'})
+ }
+ });
  function draw(){
  const base=area.getBoundingClientRect();if(!base.width)return;
  const coords={};for(const [id,d] of Object.entries(nodes)){
- const r=d.getBoundingClientRect(),g=d.parentNode.getBoundingClientRect();
- coords[id]={x:r.left-base.left+r.width/2,t:r.top-base.top,l:r.left-base.left,r:r.right-base.left,y:r.top-base.top+r.height/2,b:r.bottom-base.top,end:g.bottom-base.top}
+ const r=d.getBoundingClientRect(),row=d.parentNode,g=row.getBoundingClientRect();
+ const panel=row.querySelector('.flowdetail[data-owner]:not([hidden])'),cols=all(row,'.flowbox');
+ const i=cols.indexOf(d),side=i===0||id==='plan'?-1:1;
+ const gutter=panel?(side<0?g.left+4:g.right-(i===1&&cols.length===3?14:4))-base.left:null;
+ const turn=panel?panel.getBoundingClientRect().top-base.top-(i===1&&cols.length===3?7:15):0;
+ coords[id]={gutter,turn,x:r.left-base.left+r.width/2,t:r.top-base.top,l:r.left-base.left,r:r.right-base.left,y:r.top-base.top+r.height/2,b:r.bottom-base.top,end:g.bottom-base.top}
  }
  let ink='<defs><marker id="tip'+p+'" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#39796e" stroke="none"/></marker></defs>';
  for(const [a,b,k] of edges){
  const A=coords[a],B=coords[b],mid=A.end+16;
  let path='M'+A.x+' '+A.b+' V'+mid+' H'+B.x+' V'+(B.t-1);
+ if(A.gutter!==null){
+ const y=A.end+(p===157&&a==='n6'?15:6);
+ path='M'+A.x+' '+A.b+' V'+A.turn+' H'+A.gutter+' V'+y+' H'+A.x+' V'+mid+' H'+B.x+' V'+(B.t-1)
+ }
  if(k==='L'||k==='R'||k==='RR'){
  const left=k==='L',lane=left?4:base.width-(k==='R'&&p===203?20:4),y=B.y+(k==='RR'?9:k==='R'&&p===203?-9:0);
  path='M'+(left?A.l:A.r)+' '+A.y+' H'+lane+' V'+y+' H'+(left?B.l-1:B.r+1)
  }
  if(b==='care'&&k)path='M'+A.r+' '+A.y+' H'+(base.width-(k==='R'&&p===203?20:4))+' V'+(B.t-18)+' H'+B.x+' V'+(B.t-1);
- if(k==='return')path='M'+A.l+' '+A.y+' H4 V'+(B.end+8)+' H'+(B.x-18)+' V'+(B.b+1);
+ if(k==='return')path='M'+A.l+' '+A.y+' H4 V'+(B.gutter===null?B.end+8:B.turn-4)+' H'+(B.x-18)+' V'+(B.b+1);
  if(k==='across')path='M'+A.r+' '+(A.t+24)+' H'+(B.l-1);
  if(k==='query'||k==='notify'){
  const q=k==='query',m=q?A.l:A.r,n=q?B.r+1:B.l-1,y=A.t+(q?27:51);
@@ -3287,7 +3369,7 @@ function build(pic){
  }
  svg.innerHTML=ink
  }
- const observer=new ResizeObserver(draw);observer.observe(area);Object.values(nodes).forEach(n=>observer.observe(n));draw()
+ const observer=new ResizeObserver(draw);observer.observe(area);all(area,'.flowbox,.flowdetail').forEach(n=>observer.observe(n));draw()
 }
 document.querySelectorAll('article .plate').forEach(build);
 function reveal(id){const d=$id(id)?.closest('.transcript');if(d&&!d.open){d.open=true;return true}}
